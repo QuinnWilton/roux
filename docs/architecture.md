@@ -23,6 +23,9 @@ edges are visited. Registered code changes mark the affected queries and their
 readers while preserving early cutoff against proven old values. Manual memo
 writes and untracked revision changes discard certificates conservatively;
 these resets may recompute equal values instead of applying early cutoff.
+Removing an input (`Roux.Input.delete/3`) and collecting an orphaned entry
+(`Roux.GC.sweep/1`) are not resets: each marks the readers of what it removed
+and leaves every other certificate standing.
 
 `Roux.Runtime.query_code/2` records a dependency on a query's registered code
 version without demanding its value. A cached aggregate can use it to track the

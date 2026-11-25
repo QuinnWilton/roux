@@ -25,6 +25,10 @@
   registered one. In a database that validates by durability (one with an
   entity type), the readers of a key set at `:high` on a `:medium` input
   skipped the removal and went on serving the removed value.
+- `Roux.GC.sweep/1` keeps the certificates of the entries that did not
+  read an orphan it collects. It deleted orphans as manual memo writes, so
+  a sweep that removed one entry made the next demand execute every query
+  of the database, with no early cutoff.
 - A query records as its dependencies only what it read. Validation of
   an entry it demanded runs inside it, and each query that validation
   executed (the entry's own stale dependencies, at any depth) was

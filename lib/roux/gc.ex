@@ -149,11 +149,18 @@ defmodule Roux.GC do
     if orphaned == [] do
       acc
     else
-      Enum.each(orphaned, &Memo.delete(db, &1))
+      # Collected, not deleted: the entries that did not read an orphan keep
+      # their certificates (`Roux.Memo.collect/2`).
+      Enum.each(orphaned, &collect(db, &1))
       # Cascade: deleting these may orphan others.
       sweep_orphaned_memo_entries(db, acc + length(orphaned))
     end
   end
+
+  # An input's entry has no dependencies, so only a hand-written one is
+  # ever an orphan; it goes the conservative way.
+  defp collect(db, {:input, _name, _key} = key), do: Memo.delete(db, key)
+  defp collect(db, key), do: Memo.collect(db, key)
 
   # A dependency is orphaned when the thing it points at is gone.
   #

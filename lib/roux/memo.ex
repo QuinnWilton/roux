@@ -665,11 +665,37 @@ defmodule Roux.Memo do
   defp literal_pattern(term), do: term
 
   @doc """
-  Removes a memo entry. Called during GC. No-op if the key doesn't exist.
+  Removes a memo entry. No-op if the key doesn't exist.
+
+  A manual memo write: it discards every validation certificate of the
+  database (`Roux.Dependencies`), so everything demanded next executes,
+  with no early cutoff. To remove an input, use `Roux.Input.delete/3`,
+  which marks only the input's readers; `Roux.GC.sweep/1` collects
+  orphaned entries the same way.
   """
   @spec delete(Database.t(), query_key()) :: :ok
   def delete(%Database{memo_table: table} = db, key) do
     Dependencies.mutate(db, :all, fn ->
+      Dependencies.forget(db, key)
+      :ets.delete(table, key)
+      :ok
+    end)
+  end
+
+  @doc false
+  # Removes a derived entry the collector found orphaned (`Roux.GC`).
+  #
+  # Unlike `delete/2` this keeps every other entry's certificate: only
+  # the entry's readers are marked, as an input write marks its readers.
+  # That is sound for a derived entry and not for an arbitrary one. A
+  # query is pure, so computing it again changes no value: a reader that
+  # outlives it finds it computed anew and is validated against it in the
+  # ordinary way, and an entry that never read it has nothing to learn.
+  # Removing an input's entry this way would change a value with no
+  # revision to say so (`Roux.Input.delete/3` is how an input goes away).
+  @spec collect(Database.t(), query_key()) :: :ok
+  def collect(%Database{memo_table: table} = db, {_name, _key} = key) do
+    Dependencies.mutate(db, key, fn ->
       Dependencies.forget(db, key)
       :ets.delete(table, key)
       :ok

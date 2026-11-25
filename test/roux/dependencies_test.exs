@@ -305,6 +305,21 @@ defmodule Roux.DependenciesTest do
              2
   end
 
+  test "a sweep keeps the certificates of entries that read no orphan", %{db: db} do
+    Input.set(db, :source, :a, 1)
+    Input.set(db, :source, :b, 1)
+    strict = fn db, key -> Runtime.input(db, :source, key) end
+    assert Runtime.execute(db, :strict, :a, strict) == 1
+    assert top(db, :b) == 2
+
+    Input.delete(db, :source, :a)
+    assert %{memo_entries_removed: 1} = GC.sweep(db)
+    assert Memo.get(db, {:strict, :a}) == :miss
+
+    assert Dependencies.status(db, {:top, :b}) == :clean
+    assert Dependencies.status(db, {:read, :b}) == :clean
+  end
+
   test "memo incarnation prevents an old validator certifying a replacement", %{db: db} do
     Input.set(db, :source, :a, 1)
     assert top(db, :a) == 2
