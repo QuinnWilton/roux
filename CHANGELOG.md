@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- `Roux.Runtime.input!/3` on an unset key records the input's absence, as
+  `Roux.Runtime.input/4` with a default does. It recorded a dependency on
+  the input itself, which is missing at every validation: the query that
+  kept the `{:error, {:input_not_set, ...}}` executed again whenever an
+  unrelated edit reached its validation (every revision, in a database
+  that validates without reverse dependencies).
+
 ## 0.3.6 - 2026-10-14
 
 ### Changed

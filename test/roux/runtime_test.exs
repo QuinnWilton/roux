@@ -572,6 +572,34 @@ defmodule Roux.RuntimeTest do
 
   # -- Cycle detection --
 
+  describe "input!/3" do
+    test "an unset key is read as absent: only setting it runs the reader again", %{db: db} do
+      Input.register(db, Input.define(:source))
+
+      strict = fn db, key ->
+        try do
+          {:ok, Runtime.input!(db, :source, key)}
+        catch
+          {:roux_query_error, reason} -> {:error, reason}
+        end
+      end
+
+      assert Runtime.execute(db, :strict, "a", strict) == {:error, {:input_not_set, :source, "a"}}
+      assert Memo.dependencies(db, {:strict, "a"}) == {:ok, [{:input_absent, :source, "a"}]}
+
+      log = Roux.QueryLog.start(db)
+      Input.set(db, :source, "b", 1)
+      Input.delete(db, :source, "a")
+      assert Runtime.execute(db, :strict, "a", strict) == {:error, {:input_not_set, :source, "a"}}
+      assert Roux.QueryLog.executions(log, :strict) == []
+
+      Input.set(db, :source, "a", 2)
+      assert Runtime.execute(db, :strict, "a", strict) == {:ok, 2}
+      assert Memo.dependencies(db, {:strict, "a"}) == {:ok, [{:input, :source, "a"}]}
+      Roux.QueryLog.stop(log)
+    end
+  end
+
   describe "cycle detection" do
     test "raises Roux.Cycle.Error on direct self-cycle", %{db: db} do
       # A query that calls itself recursively.

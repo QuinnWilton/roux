@@ -385,12 +385,21 @@ defmodule Roux.Runtime do
   @spec input!(Database.t(), atom(), term()) :: term()
   def input!(%Database{} = db, input_name, key) when is_atom(input_name) do
     query_key = {:input, input_name, key}
-    record_dep(query_key)
-    track_input_durability(db, input_name, query_key)
 
     case Roux.Input.fetch(db, input_name, key) do
-      {:ok, value} -> value
-      :error -> throw({:roux_query_error, {:input_not_set, input_name, key}})
+      {:ok, value} ->
+        record_dep(query_key)
+        track_input_durability(db, input_name, query_key)
+        value
+
+      # The error is a value its query keeps, so the absence is what it
+      # read, as with a default (`input/4`): a dependency on the input
+      # itself would find nothing there at every validation and run the
+      # query again each time.
+      :error ->
+        record_dep({:input_absent, input_name, key})
+        track_input_durability(db, input_name, query_key)
+        throw({:roux_query_error, {:input_not_set, input_name, key}})
     end
   end
 
