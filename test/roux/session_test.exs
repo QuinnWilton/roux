@@ -3,7 +3,7 @@ defmodule Roux.SessionTest do
 
   alias Roux.{Blob, Dependencies, Input, Memo, QueryLog, Session}
   alias Roux.Lang.Manifest
-  alias Roux.Test.PersistQueries
+  alias Roux.Test.{PersistQueries, RemovalQueries}
 
   @moduletag :tmp_dir
 
@@ -152,6 +152,36 @@ defmodule Roux.SessionTest do
     try do
       assert Memo.get(second.db, {:p_top, "a"}) == :miss
       assert {:ok, _} = Memo.get(second.db, {:p_top, "b"})
+    after
+      Session.close(second)
+    end
+  end
+
+  test "an entry validation raised out of :low is written, with nothing executed",
+       %{tmp_dir: tmp} do
+    first = open(tmp, modules: [RemovalQueries])
+    Input.set(first.db, :rsrc, :a, 1, durability: :low)
+    assert RemovalQueries.r_pair(first.db, :a) == 0
+
+    # The key moves to `:high`, and its reader comes back to the value it
+    # had: the entry above is not kept yet, being `:low` still.
+    Input.set(first.db, :rsrc, :a, 0, durability: :high)
+    assert RemovalQueries.r_leaf(first.db, :a) == 0
+    {:written, first} = Session.commit(first, %{})
+    assert Memo.durability(first.db, {:r_pair, :a}) == {:ok, :low}
+
+    log = QueryLog.start(first.db)
+    assert RemovalQueries.r_pair(first.db, :a) == 0
+    assert QueryLog.by_query(log, :execution) == %{}
+    QueryLog.stop(log)
+    assert Memo.durability(first.db, {:r_pair, :a}) == {:ok, :medium}
+    assert {:written, _} = Session.commit(first, %{})
+    Session.close(first)
+
+    second = open(tmp, modules: [RemovalQueries])
+
+    try do
+      assert {:ok, _} = Memo.get(second.db, {:r_pair, :a})
     after
       Session.close(second)
     end

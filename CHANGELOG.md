@@ -33,6 +33,11 @@
   entries. Nothing counted the sweep as a change, so with no other edit
   `Roux.Session.commit/3` kept the old manifest, and the collected entries
   came back at the next restart.
+- A session writes its manifest after a validation moved an entry's
+  durability to or from `:low`, which decides whether a manifest keeps
+  it. Validation refreshes the level without executing anything, so
+  nothing counted as a change, and an entry that had become worth keeping
+  was left out until something else was written.
 - A query records as its dependencies only what it read. Validation of
   an entry it demanded runs inside it, and each query that validation
   executed (the entry's own stale dependencies, at any depth) was

@@ -125,7 +125,8 @@ defmodule Roux.Validation do
           true ->
             case Memo.dependencies(db, query_key) do
               {:ok, deps} ->
-                walk_dependencies(db, query_key, deps, verified_at, current_rev, ensure_fn, token)
+                state = {verified_at, durability}
+                walk_dependencies(db, query_key, deps, state, current_rev, ensure_fn, token)
 
               :miss ->
                 :stale
@@ -152,7 +153,7 @@ defmodule Roux.Validation do
          db,
          {:input, _name, _key} = query_key,
          [],
-         _verified,
+         _state,
          current_rev,
          _fn,
          token
@@ -161,7 +162,7 @@ defmodule Roux.Validation do
     :valid
   end
 
-  defp walk_dependencies(db, query_key, deps, verified_at, current_rev, ensure_fn, token) do
+  defp walk_dependencies(db, query_key, deps, {verified_at, was}, current_rev, ensure_fn, token) do
     case check_deps(db, deps, verified_at, ensure_fn, :high) do
       {:clean, durability} ->
         # Refresh durability, not just verified_at. It is the minimum over
@@ -171,6 +172,13 @@ defmodule Roux.Validation do
         # then skip a change at a lower one. The walk just read every
         # dependency's entry, so the current minimum is already in hand.
         verify(db, query_key, current_rev, durability, token)
+
+        # A manifest keeps no derived entry of `:low` durability
+        # (`Roux.Lang.Manifest`), so a level that moves to or from `:low`
+        # moves what the next manifest holds, with nothing executed: it
+        # counts as a write, or a session would keep a manifest without
+        # the entry.
+        if :low in [was, durability] and was != durability, do: Database.note_write(db)
         :valid
 
       :stale ->
