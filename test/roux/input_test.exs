@@ -199,6 +199,24 @@ defmodule Roux.InputTest do
 
       assert rev_after == rev_before
     end
+
+    test "advances at the durability the key was set at", %{db: db} do
+      register_input!(db, :source)
+
+      Input.set(db, :source, "stable.ex", "contents", durability: :high)
+      before = Revision.last_changed(db.revision, :high)
+
+      Input.delete(db, :source, "stable.ex")
+
+      # A reader of the key recorded `:high` and checks no other level.
+      assert Revision.last_changed(db.revision, :high) > before
+    end
+
+    test "raises for an input that is not registered", %{db: db} do
+      assert_raise ArgumentError, ~r/not registered/, fn ->
+        Input.delete(db, :unknown, "file.ex")
+      end
+    end
   end
 
   # -- keys/2 --

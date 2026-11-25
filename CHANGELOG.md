@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- `Roux.Input.delete/3` advances the revision at the durability the key
+  was set at (`Roux.Input.set/5`'s `:durability`), not at the input's
+  registered one. In a database that validates by durability (one with an
+  entity type), the readers of a key set at `:high` on a `:medium` input
+  skipped the removal and went on serving the removed value.
 - A query records as its dependencies only what it read. Validation of
   an entry it demanded runs inside it, and each query that validation
   executed (the entry's own stale dependencies, at any depth) was

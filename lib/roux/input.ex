@@ -176,25 +176,35 @@ defmodule Roux.Input do
   @doc """
   Removes an input value and advances the revision counter.
 
-  No-op if the key was not set. Uses `:ets.take/2` to atomically remove
-  and detect existence in a single operation (no TOCTOU gap).
+  The key reads as unset afterwards. The removal is an edit like any
+  other: the revision advances at the durability the key was set at, the
+  queries that read the key are the ones validated again, and a query
+  that did not read it keeps its value without executing. A reader that
+  comes back to the value it had (one that reads with a default, say)
+  keeps its `changed_at`, so its dependents do not execute either.
+
+  No-op if the key was not set. Removing and detecting existence are one
+  table operation (no TOCTOU gap).
 
   Raises `ArgumentError` if the input is not registered.
   """
   @spec delete(Database.t(), atom(), term()) :: :ok
-  def delete(%Database{memo_table: table} = db, input_name, key) when is_atom(input_name) do
-    durability = lookup_durability!(db, input_name)
+  def delete(%Database{} = db, input_name, key) when is_atom(input_name) do
+    registered = lookup_durability!(db, input_name)
     query_key = {:input, input_name, key}
 
     Dependencies.mutate(db, query_key, fn ->
-      Dependencies.forget(db, query_key)
-
-      case :ets.take(table, query_key) do
-        [_ | _] ->
+      case Memo.take_input(db, query_key) do
+        {:ok, set_at} ->
+          # The level the KEY had (`set/5`'s `:durability`), which is the
+          # one its readers recorded: a reader of a key set at `:high`
+          # checks only that level, and an advance at the input's own
+          # lower one would leave it serving the removed value.
+          durability = set_at || registered
           new_rev = Dependencies.advance(db, durability)
           Telemetry.input_delete(Database.id(db), input_name, key, new_rev, durability)
 
-        [] ->
+        :miss ->
           :ok
       end
 

@@ -495,6 +495,20 @@ defmodule Roux.Memo do
   end
 
   @doc false
+  # Removes an input's entry and answers the durability it was set at:
+  # one operation, so a concurrent `put_input/3` is either removed whole
+  # or kept whole.
+  @spec take_input(Database.t(), query_key()) :: {:ok, Revision.durability() | nil} | :miss
+  def take_input(%Database{memo_table: table} = db, {:input, _name, _key} = key) do
+    Dependencies.forget(db, key)
+
+    case :ets.take(table, key) do
+      [row] -> {:ok, elem(row, 6)}
+      [] -> :miss
+    end
+  end
+
+  @doc false
   @spec publish(Database.t(), query_key(), Entry.t(), boolean(), Dependencies.token() | :restored) ::
           reference() | nil
   def publish(db, key, entry, unchanged?, token) do
