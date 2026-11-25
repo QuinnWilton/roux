@@ -758,24 +758,32 @@ defmodule Roux.Runtime do
   defp query_fun_key(%Database{memo_table: table}, query_name),
     do: {__MODULE__, :query_fun, table, query_name}
 
+  # Untracked: validation runs inside whatever query is executing (it
+  # demanded an entry that has to be checked first), and what the walk
+  # executes is that entry's dependency, or one further down, not
+  # something the executing query read. Recorded as its own, each would
+  # run it again when a query several levels below moved, though every
+  # query between came back to the value it had.
   defp re_execute(db, {query_name, key}) do
-    case Process.get(query_fun_key(db, query_name)) do
-      fun when is_function(fun) ->
-        execute(db, query_name, key, fun)
+    untracked(fn ->
+      case Process.get(query_fun_key(db, query_name)) do
+        fun when is_function(fun) ->
+          execute(db, query_name, key, fun)
 
-      nil ->
-        case lookup_query!(db, query_name) do
-          %{module: mod, function: fun} ->
-            apply(mod, fun, [db, key])
+        nil ->
+          case lookup_query!(db, query_name) do
+            %{module: mod, function: fun} ->
+              apply(mod, fun, [db, key])
 
-          %{} ->
-            raise ArgumentError,
-                  "query #{inspect(query_name)} is stale and validation must re-execute it, " <>
-                    "but it is registered without a module and function, and this process " <>
-                    "has not run it against this database (register it with defquery, or " <>
-                    "with :module and :function)"
-        end
-    end
+            %{} ->
+              raise ArgumentError,
+                    "query #{inspect(query_name)} is stale and validation must re-execute it, " <>
+                      "but it is registered without a module and function, and this process " <>
+                      "has not run it against this database (register it with defquery, or " <>
+                      "with :module and :function)"
+          end
+      end
+    end)
 
     :ok
   end

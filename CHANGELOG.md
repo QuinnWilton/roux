@@ -4,6 +4,12 @@
 
 ### Fixed
 
+- A query records as its dependencies only what it read. Validation of
+  an entry it demanded runs inside it, and each query that validation
+  executed (the entry's own stale dependencies, at any depth) was
+  recorded as a dependency of the executing query too. It then executed
+  again whenever one of them moved, though every query between came back
+  to the value it had: the early cutoff was lost two levels up.
 - `Roux.Runtime.input!/3` on an unset key records the input's absence, as
   `Roux.Runtime.input/4` with a default does. It recorded a dependency on
   the input itself, which is missing at every validation: the query that

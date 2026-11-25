@@ -670,6 +670,39 @@ defmodule Roux.RuntimeTest do
     end
   end
 
+  describe "dependencies of a query that executes while its dependency is validated" do
+    test "are what it read, not what the validation executed", %{db: db} do
+      Input.register(db, Input.define(:source))
+      Input.set(db, :source, :deep, 2)
+      Input.set(db, :source, :near, 0)
+
+      leaf = fn db, _ -> Runtime.input(db, :source, :deep) end
+      mid = fn db, _ -> div(Runtime.execute(db, :leaf, :all, leaf), 2) end
+
+      top = fn db, _ ->
+        Runtime.input(db, :source, :near) + Runtime.execute(db, :mid, :all, mid)
+      end
+
+      assert Runtime.execute(db, :top, :all, top) == 1
+
+      # Both move: `top` executes for the input it reads, and demands
+      # `mid`, whose validation executes `leaf` inside `top`.
+      Input.set(db, :source, :near, 10)
+      Input.set(db, :source, :deep, 3)
+      assert Runtime.execute(db, :top, :all, top) == 11
+
+      assert Memo.dependencies(db, {:top, :all}) ==
+               {:ok, [{:input, :source, :near}, {:mid, :all}]}
+
+      # So `mid`'s unchanged value still cuts `top` off.
+      log = Roux.QueryLog.start(db)
+      Input.set(db, :source, :deep, 2)
+      assert Runtime.execute(db, :top, :all, top) == 11
+      assert Roux.QueryLog.by_query(log, :execution) == %{leaf: [:all], mid: [:all]}
+      Roux.QueryLog.stop(log)
+    end
+  end
+
   describe "untracked/1" do
     test "discards deps recorded inside the block, keeps deps outside it", %{db: db} do
       register_input(db, :source, durability: :low)
