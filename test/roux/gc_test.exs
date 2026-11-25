@@ -2,7 +2,7 @@ defmodule Roux.GCTest do
   use ExUnit.Case, async: true
   use ExUnitProperties
 
-  alias Roux.{Database, Entity, GC, Memo, Revision}
+  alias Roux.{Database, Entity, GC, Memo}
   alias Roux.Memo.Entry
 
   @sample Roux.Test.SampleEntity
@@ -295,48 +295,6 @@ defmodule Roux.GCTest do
   @doc false
   def forward_telemetry(event, measurements, metadata, test_pid) do
     send(test_pid, {:telemetry, event, measurements, metadata})
-  end
-
-  # -- mark_input_removed/3 tests ---------------------------------------------
-
-  describe "mark_input_removed/3" do
-    test "deletes memo entry for input", %{db: db} do
-      input_key = {:input, :source, :a}
-      Memo.put(db, input_key, make_entry(value: :a_val))
-
-      GC.mark_input_removed(db, :source, :a)
-
-      assert Memo.get(db, input_key) == :miss
-    end
-
-    test "advances revision", %{db: db} do
-      input_key = {:input, :source, :a}
-      Memo.put(db, input_key, make_entry(value: :a_val, durability: :low))
-
-      rev_before = Revision.current(db.revision)
-      GC.mark_input_removed(db, :source, :a)
-      rev_after = Revision.current(db.revision)
-
-      assert rev_after > rev_before
-    end
-
-    test "no-op for missing input", %{db: db} do
-      rev_before = Revision.current(db.revision)
-
-      GC.mark_input_removed(db, :source, :nonexistent)
-
-      assert Revision.current(db.revision) == rev_before
-    end
-
-    test "respects durability from memo entry", %{db: db} do
-      input_key = {:input, :source, :a}
-      Memo.put(db, input_key, make_entry(value: :a_val, durability: :high))
-
-      GC.mark_input_removed(db, :source, :a)
-
-      # Revision advanced at :high durability.
-      assert Revision.last_changed(db.revision, :high) > 0
-    end
   end
 
   # -- Property tests ---------------------------------------------------------

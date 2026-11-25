@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Changed
+
+- `Roux.GC.mark_input_removed/3` is gone: `Roux.Input.delete/3` is the one
+  way an input is removed, and `Roux.Sources.sync/5` removes with it. The
+  two differed where it mattered. `mark_input_removed/3` deleted the
+  input's entry as a manual memo write and advanced the revision outside
+  the reverse dependencies, and each of the two discards every validation
+  certificate of the database: after a removal every query executed again,
+  and none was cut off, since an entry without a certificate is not
+  compared with the value it had. An argus session that synced away one
+  module of a 241-module program executed 2,541 queries where the same
+  removal by `Roux.Input.delete/3` executed 463. A caller replaces
+  `Roux.GC.mark_input_removed(db, input, key)` with
+  `Roux.Input.delete(db, input, key)`, which raises for an input that is
+  not registered and emits `[:roux, :input, :delete]`.
+
 ### Fixed
 
 - `Roux.Input.delete/3` advances the revision at the durability the key

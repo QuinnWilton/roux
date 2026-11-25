@@ -13,12 +13,13 @@ defmodule Roux.GC do
     execution.
   - `sweep_query/4` — called by Runtime after a query re-executes to diff
     output entities and adjust refcounts.
-  - `mark_input_removed/3` — called when an input is removed (e.g. file
-    deleted). Deletes the memo entry and advances the revision counter.
+
+  An input that goes away is removed with `Roux.Input.delete/3`; the
+  entries that read it are then either executed again on demand or
+  collected here as orphans.
   """
 
   alias Roux.{Database, Entity, Memo, Revision, Telemetry}
-  alias Roux.Memo.Entry
 
   @type sweep_result :: %{
           memo_entries_removed: non_neg_integer(),
@@ -105,28 +106,6 @@ defmodule Roux.GC do
     end)
 
     :ok
-  end
-
-  @doc """
-  Marks an input as removed (e.g. file deleted).
-
-  Deletes the input's memo entry and advances the revision counter so
-  downstream queries detect the change on next validation. No-op if the
-  input was never set.
-  """
-  @spec mark_input_removed(Database.t(), atom(), term()) :: :ok
-  def mark_input_removed(%Database{} = db, input_name, key) when is_atom(input_name) do
-    query_key = {:input, input_name, key}
-
-    case Memo.get(db, query_key) do
-      {:ok, %Entry{durability: durability}} ->
-        Memo.delete(db, query_key)
-        Revision.advance(db.revision, durability)
-        :ok
-
-      :miss ->
-        :ok
-    end
   end
 
   # -- Private helpers --------------------------------------------------------

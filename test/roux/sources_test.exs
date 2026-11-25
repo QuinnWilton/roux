@@ -1,7 +1,7 @@
 defmodule Roux.SourcesTest do
   use ExUnit.Case, async: true
 
-  alias Roux.{Database, Input, Sources}
+  alias Roux.{Database, Input, QueryLog, Runtime, Sources}
 
   @moduletag :tmp_dir
 
@@ -113,6 +113,31 @@ defmodule Roux.SourcesTest do
     refute Input.exists?(db, :file, :b)
 
     assert %{removed: [:a]} = Sources.sync(db, :file, %{}, result.meta)
+  end
+
+  test "a file gone runs its readers again, and no query that did not read it",
+       %{db: db, tmp_dir: tmp} do
+    a = write!(Path.join(tmp, "a"), "alpha")
+    b = write!(Path.join(tmp, "b"), "beta")
+    first = Sources.sync(db, :file, %{a: a, b: b}, %{})
+
+    present = fn db, key -> Runtime.input(db, :file, key, default: nil) != nil end
+    some = fn db, keys -> Enum.any?(keys, &Runtime.execute(db, :present, &1, present)) end
+    report = fn db, keys -> {:some, Runtime.execute(db, :some, keys, some)} end
+
+    assert Runtime.execute(db, :report, [:b, :a], report) == {:some, true}
+    log = QueryLog.start(db)
+
+    File.rm!(b)
+    assert %{removed: [:b]} = Sources.sync(db, :file, %{a: a, b: b}, first.meta)
+    assert Runtime.execute(db, :report, [:b, :a], report) == {:some, true}
+
+    # The reader of the file that is gone, and its reader, which now reads
+    # the other file's too and comes back to the value it had. Not the
+    # query above it.
+    assert QueryLog.by_query(log, :execution) == %{present: [:a, :b], some: [[:b, :a]]}
+    assert QueryLog.by_query(log, :cutoff) == %{some: [[:b, :a]]}
+    QueryLog.stop(log)
   end
 
   test "hashes and values as told", %{db: db, tmp_dir: tmp} do

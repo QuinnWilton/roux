@@ -125,7 +125,8 @@ defmodule Roux.Input do
   @doc """
   Reads an input value.
 
-  Raises `Roux.Input.NotSetError` if the key has never been set.
+  Raises `Roux.Input.NotSetError` if the key has no value: never set, or
+  removed (`delete/3`).
   Dependency tracking is deferred to runtime integration.
   """
   @spec get(Database.t(), atom(), term()) :: term()
@@ -163,7 +164,8 @@ defmodule Roux.Input do
   @doc """
   Reads an input value along with the revision at which it last changed.
 
-  Raises `Roux.Input.NotSetError` if the key has never been set.
+  Raises `Roux.Input.NotSetError` if the key has no value: never set, or
+  removed (`delete/3`).
   """
   @spec get_with_revision(Database.t(), atom(), term()) :: {term(), Revision.revision()}
   def get_with_revision(%Database{} = db, input_name, key) when is_atom(input_name) do
@@ -174,7 +176,8 @@ defmodule Roux.Input do
   end
 
   @doc """
-  Removes an input value and advances the revision counter.
+  Removes an input value: the one way an input goes away (a file deleted,
+  a module that is no longer built).
 
   The key reads as unset afterwards. The removal is an edit like any
   other: the revision advances at the durability the key was set at, the

@@ -17,10 +17,11 @@ defmodule Roux.Sources do
   good.
 
   Keys whose files are gone are removed from the input
-  (`Roux.GC.mark_input_removed/3`).
+  (`Roux.Input.delete/3`): only the queries that read them are validated
+  again.
   """
 
-  alias Roux.{Database, GC, Input}
+  alias Roux.{Database, Input}
 
   require Record
   Record.defrecordp(:file_info, Record.extract(:file_info, from_lib: "kernel/include/file.hrl"))
@@ -82,7 +83,7 @@ defmodule Roux.Sources do
 
     removed =
       for key <- Input.keys(db, input), not Map.has_key?(present, key) do
-        :ok = GC.mark_input_removed(db, input, key)
+        :ok = Input.delete(db, input, key)
         key
       end
 

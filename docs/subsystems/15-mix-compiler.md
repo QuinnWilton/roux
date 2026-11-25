@@ -119,7 +119,7 @@ The manifest file (`_build/dev/lib/<app>/.mix/compile.roux`) stores:
 2. Compare source file mtimes against manifest metadata.
 3. Unchanged files: skip entirely (memo entries already loaded, inputs already valid).
 4. Changed files: read content, call `Roux.Input.set/4` (content hash comparison provides early cutoff even if mtime changed but content didn't).
-5. Removed files: call `Roux.GC.mark_input_removed/3`.
+5. Removed files: call `Roux.Input.delete/3`.
 6. Pull compilation queries — the normal validation/early-cutoff pipeline runs. Most queries validate as fresh and return cached results. Only queries transitively downstream of changed inputs re-execute.
 7. Write updated manifest.
 

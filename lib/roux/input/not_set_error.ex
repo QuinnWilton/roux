@@ -1,6 +1,7 @@
 defmodule Roux.Input.NotSetError do
   @moduledoc """
-  Raised when reading an input key that has never been set.
+  Raised when reading an input key that has no value: one never set, or
+  removed since (`Roux.Input.delete/3`).
   """
 
   @type t :: %__MODULE__{
