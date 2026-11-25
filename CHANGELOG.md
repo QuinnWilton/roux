@@ -29,6 +29,10 @@
   read an orphan it collects. It deleted orphans as manual memo writes, so
   a sweep that removed one entry made the next demand execute every query
   of the database, with no early cutoff.
+- A session writes its manifest after a `Roux.GC.sweep/1` that removed
+  entries. Nothing counted the sweep as a change, so with no other edit
+  `Roux.Session.commit/3` kept the old manifest, and the collected entries
+  came back at the next restart.
 - A query records as its dependencies only what it read. Validation of
   an entry it demanded runs inside it, and each query that validation
   executed (the entry's own stale dependencies, at any depth) was

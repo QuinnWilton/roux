@@ -112,16 +112,17 @@ defmodule Roux.Database do
   end
 
   @doc """
-  How many entries this database's queries have written so far
-  (`note_write/1`): a session compares it to tell whether a run
-  computed anything its manifest does not hold.
+  How many entries this database's queries have written so far, and how
+  many sweeps have removed some (`note_write/1`): a session compares it
+  to tell whether a run left its manifest out of date.
   """
   @spec writes(t()) :: non_neg_integer()
   def writes(%__MODULE__{writes: nil}), do: 0
   def writes(%__MODULE__{writes: writes}), do: :atomics.get(writes, 1)
 
   @doc false
-  # Counts an entry a query wrote (`Roux.Runtime`).
+  # Counts an entry a query wrote (`Roux.Runtime`), or a sweep that removed
+  # entries (`Roux.GC`): either leaves a manifest out of date.
   @spec note_write(t()) :: :ok
   def note_write(%__MODULE__{writes: nil}), do: :ok
   def note_write(%__MODULE__{writes: writes}), do: :atomics.add(writes, 1, 1)

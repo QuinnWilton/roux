@@ -136,6 +136,27 @@ defmodule Roux.SessionTest do
     Session.close(third)
   end
 
+  test "what a sweep collected stays collected at the next run", %{tmp_dir: tmp} do
+    first = open(tmp)
+    run(first, %{"a" => 1, "b" => 2})
+    {:written, first} = Session.commit(first, %{})
+
+    Input.delete(first.db, :psrc, "a")
+    {:written, first} = Session.commit(first, %{})
+    assert %{memo_entries_removed: 3} = Roux.GC.sweep(first.db)
+    assert {:written, _} = Session.commit(first, %{})
+    Session.close(first)
+
+    second = open(tmp)
+
+    try do
+      assert Memo.get(second.db, {:p_top, "a"}) == :miss
+      assert {:ok, _} = Memo.get(second.db, {:p_top, "b"})
+    after
+      Session.close(second)
+    end
+  end
+
   test "a transient entry and its readers are asked again next run", %{tmp_dir: tmp} do
     first = open(tmp)
     run(first, %{"a" => :lost})

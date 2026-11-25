@@ -47,6 +47,11 @@ defmodule Roux.GC do
     entities_removed = sweep_entities(db)
     memo_entries_removed = sweep_orphaned_memo_entries(db)
 
+    # A manifest written before the sweep still holds what it removed: a
+    # session that counted no write would not write another, and the
+    # entries would come back with every restart.
+    if memo_entries_removed > 0, do: Database.note_write(db)
+
     duration_us = System.monotonic_time(:microsecond) - start
     revision = Revision.current(db.revision)
 
