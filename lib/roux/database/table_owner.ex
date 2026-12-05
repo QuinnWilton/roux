@@ -17,7 +17,10 @@ defmodule Roux.Database.TableOwner do
 
   # The set of ETS tables managed by the framework.
   @table_specs %{
-    memo: [:set, :public, read_concurrency: true],
+    # Every query that executes writes its memo here while every other
+    # process validates against it: without write_concurrency each insert
+    # takes the whole table, and the readers spin on its lock.
+    memo: [:set, :public, read_concurrency: true, write_concurrency: true],
     query_registry: [:set, :public],
     input_registry: [:set, :public],
     task_registry: [:set, :public, write_concurrency: true],
