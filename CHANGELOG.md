@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-07
+
 ### Changed
 
 - `Roux.GC.mark_input_removed/3` is gone: `Roux.Input.delete/3` is the one
@@ -17,6 +19,10 @@
   `Roux.GC.mark_input_removed(db, input, key)` with
   `Roux.Input.delete(db, input, key)`, which raises for an input that is
   not registered and emits `[:roux, :input, :delete]`.
+
+- The memo table takes `write_concurrency`: every query that executes
+  writes its memo there while other processes validate against it, and
+  without it each insert took the whole table.
 
 ### Fixed
 

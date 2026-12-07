@@ -1,7 +1,7 @@
 defmodule Roux.MixProject do
   use Mix.Project
 
-  @version "0.3.6"
+  @version "0.4.0"
   @source_url "https://github.com/QuinnWilton/roux"
 
   def project do
